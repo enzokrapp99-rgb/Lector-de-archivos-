@@ -1,0 +1,731 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lector de documentos para el tracker</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;700;800&family=Inter:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f7f6f1,#11130f);--card:light-dark(#ffffff,#1a1d17);--ink:light-dark(#151712,#eceee6);--mut:light-dark(#5b6155,#a4ab99);--line:light-dark(#dcddd3,#2d3228);--g:#92D050;--gi:light-dark(#3d7612,#a9e070);--gs:light-dark(#eef8e3,#1f2a14);--y:#FFC000;--ys:light-dark(#fff4cf,#33290b);--r:light-dark(#b3261e,#ff8a80)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Archivo,Inter,sans-serif;line-height:1.08;margin:0;text-wrap:balance}
+.band{padding:clamp(22px,3.5vw,48px) max(5vw,16px)}.wrap{max-width:1240px;margin:0 auto}
+button,select,input{font:inherit;color:inherit}button{cursor:pointer}
+.btn{min-height:44px;padding:10px 18px;border-radius:10px;border:1px solid var(--line);background:var(--card);font-weight:600}
+.btn.pri{background:var(--g);border-color:var(--g);color:#10200a}.btn:disabled{opacity:.5;cursor:not-allowed}
+.btn.sm{min-height:36px;padding:6px 12px;font-size:13px;border-radius:8px}
+:focus-visible{outline:3px solid var(--gi);outline-offset:2px}
+.mut{color:var(--mut)}.mono{font-family:"IBM Plex Mono",ui-monospace,monospace}
+a{color:var(--gi)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+.top{display:flex;align-items:center;gap:12px;padding:10px max(5vw,16px);border-bottom:1px solid var(--line);background:var(--card);flex-wrap:wrap}
+.logo{font:800 17px Archivo,sans-serif;display:flex;align-items:center;gap:8px}.logo i{width:14px;height:14px;background:var(--g);border-radius:3px;display:inline-block}
+.top-r{margin-left:auto;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.pill{display:inline-flex;align-items:center;gap:6px;padding:5px 11px;border-radius:99px;font-size:13px;font-weight:600;border:1px solid var(--line);background:var(--bg)}
+.pill i{width:8px;height:8px;border-radius:50%;background:var(--y);display:inline-block}
+.pill.ok{background:var(--gs);border-color:var(--g)}.pill.ok i{background:var(--gi)}
+
+.apibox{margin-top:14px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 16px;display:grid;gap:12px}
+.apibox[hidden]{display:none}
+.apigrid{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr) auto;gap:10px;align-items:end}
+.apigrid .opt{gap:4px}
+.keywrap{display:flex;gap:6px}
+.keywrap input{flex:1;min-height:42px;border:1px solid var(--line);border-radius:10px;background:var(--bg);padding:8px 10px;font:14px "IBM Plex Mono",monospace}
+.apifoot{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;justify-content:space-between;font-size:13px;color:var(--mut)}
+@media(max-width:860px){.apigrid{grid-template-columns:1fr}}
+
+.hero{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:22px;align-items:stretch;margin-top:18px}
+.hero h1{font-size:clamp(30px,4.2vw,46px);font-weight:800}
+.lede{margin:10px 0 0;max-width:62ch;color:var(--mut)}
+.drop{position:relative;border:2px dashed var(--line);border-radius:18px;background:var(--card);padding:18px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:16px;align-items:center;min-height:300px;transition:border-color .2s,background .2s}
+.drop.over{border-color:var(--g);background:var(--gs)}
+.drop svg{width:100%;height:auto;max-height:260px}
+.drop h2{font-size:22px}.drop p{margin:8px 0 14px;color:var(--mut);font-size:15px}
+.drop .acts{display:flex;flex-wrap:wrap;gap:8px}
+.opts{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:18px;display:grid;gap:14px;align-content:start}
+.opts h3{font-size:17px}
+.opt{display:grid;gap:6px;font-size:14px}.opt .row{display:flex;gap:10px;align-items:flex-start}
+.opt input[type=checkbox]{width:20px;height:20px;margin-top:2px;accent-color:var(--gi);flex:none}
+.opt select,.opt input[type=text]{min-height:44px;border:1px solid var(--line);border-radius:10px;background:var(--bg);padding:8px 10px;font-size:15px;width:100%}
+#go{width:100%;font-size:17px;min-height:52px}
+.note{font-size:13px;color:var(--mut)}
+.banner{margin-top:14px;padding:12px 14px;border-radius:12px;background:var(--ys);border:1px solid var(--y);font-size:14px}
+.man{margin-top:18px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:18px;background:var(--card);border:1px solid var(--line);border-left:5px solid var(--g);border-radius:18px;padding:18px}
+.man h3{font-size:18px}.man ol{margin:10px 0 14px;padding-left:20px;font-size:15px}
+.man textarea{width:100%;min-height:150px;border:1px solid var(--line);border-radius:10px;background:var(--bg);padding:10px;font:14px "IBM Plex Mono",monospace}
+.macts{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:8px}
+@media(max-width:860px){.hero,.man{grid-template-columns:1fr}}
+@media(max-width:560px){.drop{grid-template-columns:1fr;min-height:0}.drop svg{max-height:150px}}
+
+.files{display:flex;flex-wrap:wrap;gap:10px;margin-top:-6px}
+.chip{display:flex;align-items:center;gap:10px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:6px 8px 6px 6px;max-width:100%}
+.chip img,.chip .ph{width:40px;height:40px;border-radius:6px;object-fit:cover;background:var(--bg);flex:none;display:grid;place-items:center;font:600 11px Archivo}
+.chip .nm{font-size:14px;max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.chip .st{font-size:12px;color:var(--mut)}.chip .st.ok{color:var(--gi)}.chip .st.err{color:var(--r)}
+.chip button{border:0;background:none;width:32px;height:32px;border-radius:8px;font-size:18px;color:var(--mut)}
+
+#rev h2,#out h2{font-size:clamp(24px,3vw,32px)}
+.sub{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:baseline;justify-content:space-between;margin-bottom:14px}
+.empty{border:1px solid var(--line);border-radius:16px;padding:22px;background:var(--card);color:var(--mut)}
+.rec{background:var(--card);border:1px solid var(--line);border-radius:16px;margin-bottom:16px;overflow:hidden}
+.rh{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;padding:14px 16px;border-bottom:1px solid var(--line);background:var(--gs)}
+.rh h3{font-size:18px}.rh .fs{font-size:13px;color:var(--mut);flex:1 1 220px}
+.tag{font-size:12px;font-weight:600;padding:3px 8px;border-radius:99px;background:var(--ys);border:1px solid var(--y);white-space:nowrap}
+.tag.ok{background:var(--gs);border-color:var(--g)}
+.rnote{padding:10px 16px;font-size:14px;color:var(--mut);border-bottom:1px solid var(--line)}
+.grp{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:2px 18px;padding:12px 16px}
+.gt{grid-column:1/-1;font:700 13px Archivo,sans-serif;color:var(--gi);margin-top:6px}
+.fld{display:grid;grid-template-columns:9.5em minmax(0,1fr);gap:8px;align-items:center;padding:3px 0 3px 8px;border-left:3px solid transparent}
+.fld label{font-size:13px;color:var(--mut);line-height:1.25}
+.fld input{min-height:40px;width:100%;border:1px solid var(--line);border-radius:8px;background:var(--bg);padding:6px 9px;font:15px "IBM Plex Mono",monospace}
+.fld.d{border-left-color:var(--y);background:var(--ys);border-radius:6px}.fld.bad input{border-color:var(--r)}
+.rf{display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding:10px 16px 14px}
+.rf label{font-size:14px;display:flex;gap:8px;align-items:center}.rf input{width:18px;height:18px;accent-color:var(--gi)}
+.rf .btn{margin-left:auto;min-height:40px;padding:6px 14px;color:var(--r)}
+@media(max-width:520px){.fld{grid-template-columns:1fr;gap:2px}}
+
+#out{background:var(--card);border-top:1px solid var(--line)}
+.panes{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr);gap:18px}
+.pane{border:1px solid var(--line);border-radius:16px;padding:16px;background:var(--bg)}
+.pane h3{font-size:18px;display:flex;gap:8px;align-items:center}.pane h3 i{width:12px;height:12px;border-radius:3px;background:var(--g)}
+.blks{display:grid;gap:8px;margin-top:12px}
+.blk{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;justify-content:space-between;border:1px solid var(--line);border-radius:10px;padding:8px 10px;background:var(--card)}
+.blk span{font-size:14px}.blk b{font-family:"IBM Plex Mono",monospace}
+.blk .btn{min-height:40px;padding:6px 14px}
+.how{margin-top:18px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:14px;align-items:center}
+.how ol{margin:0;padding-left:20px;font-size:15px}
+.xbtns{display:grid;gap:8px;justify-items:stretch;max-width:320px}
+#fallback{width:100%;min-height:90px;margin-top:12px;font:13px "IBM Plex Mono",monospace;border:1px solid var(--line);border-radius:10px;padding:8px;background:var(--bg)}
+#toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;font-size:14px;opacity:0;pointer-events:none;transition:opacity .2s;max-width:90vw;z-index:20}
+#toast.on{opacity:1}
+@media(max-width:860px){.panes,.how{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+
+<header class="top">
+  <div class="logo"><i></i>Lector → Tracker</div>
+  <div class="top-r">
+    <button class="pill" id="apipill" type="button" title="Configurar API key de Google AI Studio"><i></i><span id="apipilltxt">Configurar API key</span></button>
+    <button class="btn sm" id="themeBtn" type="button" title="Cambiar tema claro/oscuro">Tema</button>
+  </div>
+</header>
+
+<section class="band" id="tool"><div class="wrap">
+  <h1>De la factura al tracker, sin tipear</h1>
+  <p class="lede">Subí fotos, escaneos o PDF: facturas, proformas, BL, AWB, CRT, despachos o notas escritas a mano. Gemini lee los datos, vos revisás lo que quedó en amarillo y lo pegás en el tracker con las mismas columnas.</p>
+
+  <div class="apibox" id="apibox">
+    <div class="apigrid">
+      <label class="opt">
+        <span>API key de Google AI Studio</span>
+        <div class="keywrap">
+          <input id="apikey" type="password" placeholder="Pegá tu API key (AIza... o AQ...)" autocomplete="off" spellcheck="false">
+          <button class="btn sm" id="keyeye" type="button" title="Mostrar u ocultar clave">Ver</button>
+          <button class="btn sm" id="keyclr" type="button" title="Borrar clave guardada">Borrar</button>
+        </div>
+      </label>
+      <label class="opt">
+        <span>Modelo Gemini</span>
+        <select id="model">
+          <option value="gemini-3.8-flash">gemini-3.8-flash (Recomendado · gratis)</option>
+          <option value="gemini-3.5-flash-lite">gemini-3.5-flash-lite (Más rápido · gratis)</option>
+          <option value="gemini-4-argon">gemini-4-argon (Máxima precisión)</option>
+        </select>
+      </label>
+      <button class="btn sm" id="checkapi" type="button" style="min-height:42px">Probar clave</button>
+    </div>
+    <div class="apifoot">
+      <span id="apistat">La clave se guarda solo en este navegador (localStorage) y se envía directo a Google.</span>
+      <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Conseguir API key en Google AI Studio ↗</a>
+    </div>
+  </div>
+
+  <div class="hero">
+    <div class="drop" id="drop">
+      <svg viewBox="0 0 300 230" aria-hidden="true">
+        <defs><linearGradient id="pg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#eceee6"/></linearGradient></defs>
+        <ellipse cx="112" cy="206" rx="92" ry="10" fill="#000" opacity=".08"/>
+        <g transform="rotate(-8 90 110)"><rect x="34" y="34" width="112" height="150" rx="6" fill="url(#pg)" stroke="#c9cbbf"/><rect x="48" y="52" width="60" height="9" rx="2" fill="#8d9384"/><rect x="48" y="72" width="84" height="5" rx="2" fill="#c9cbbf"/><rect x="48" y="84" width="70" height="5" rx="2" fill="#c9cbbf"/><text x="48" y="172" font-family="IBM Plex Mono" font-size="11" fill="#5b6155">B/L</text></g>
+        <g transform="rotate(5 120 110)"><rect x="62" y="28" width="112" height="150" rx="6" fill="url(#pg)" stroke="#c9cbbf"/><text x="76" y="52" font-family="Archivo" font-weight="800" font-size="13" fill="#151712">INVOICE</text><g fill="#c9cbbf"><rect x="76" y="64" width="80" height="5" rx="2"/><rect x="76" y="76" width="64" height="5" rx="2"/><rect x="76" y="96" width="84" height="4"/><rect x="76" y="106" width="84" height="4"/><rect x="76" y="116" width="84" height="4"/></g><rect x="118" y="136" width="42" height="10" rx="2" fill="#92D050"/><path d="M78 160c10-8 18 6 28-2s14 4 22-3" stroke="#2b4fa8" stroke-width="2" fill="none" stroke-linecap="round"/></g>
+        <path d="M184 116h34" stroke="#3d7612" stroke-width="5" stroke-linecap="round"/><path d="M210 104l14 12-14 12" stroke="#3d7612" stroke-width="5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+        <g transform="translate(232 70)"><rect width="62" height="92" rx="6" fill="#fff" stroke="#c9cbbf"/><rect width="62" height="16" rx="6" fill="#92D050"/><rect y="10" width="62" height="6" fill="#92D050"/><g stroke="#dcddd3"><path d="M0 34h62M0 52h62M0 70h62M21 16v76M42 16v76"/></g><rect x="1" y="35" width="61" height="16" fill="#eef8e3"/><rect x="43" y="53" width="18" height="16" fill="#FFC000" opacity=".7"/></g>
+      </svg>
+      <div>
+        <h2>Arrastrá los documentos acá</h2>
+        <p>Fotos (JPG, PNG, HEIC del celular), PDF escaneados o digitales. Podés subir varios a la vez.</p>
+        <div class="acts"><button class="btn pri" id="pick" type="button">Elegir archivos</button><button class="btn" id="cam" type="button">Sacar foto</button></div>
+        <input id="fi" type="file" multiple accept="image/*,application/pdf,.pdf,.heic,.heif" hidden>
+        <input id="fc" type="file" accept="image/*" capture="environment" hidden>
+      </div>
+    </div>
+    <div class="opts">
+      <h3>Cómo leerlos</h3>
+      <label class="opt"><span class="row"><input type="checkbox" id="same"><span><b>Son de la misma operación</b><br><span class="note">Une factura + BL + despacho en una sola fila. Si no, sale una fila por archivo.</span></span></span></label>
+      <label class="opt"><span class="row"><input type="checkbox" id="det" checked><span><b>Lectura detallada</b><br><span class="note">Parte cada página en dos para leer mejor la letra chica y lo manuscrito. Tarda un poco más.</span></span></span></label>
+      <label class="opt">Formato para pegar<select id="loc"><option value="es">Excel en español (31/12/2027 · 1234,56)</option><option value="en">Excel en inglés (2027-12-31 · 1234.56)</option></select></label>
+      <label class="opt">Tus iniciales (columna Usuario)<input type="text" id="ini" maxlength="8" placeholder="Ej. AD" autocomplete="off"></label>
+      <button class="btn pri" id="go" type="button" disabled>Leer documentos</button>
+      <div id="gostat" class="note" aria-live="polite">Todavía no hay archivos.</div>
+    </div>
+  </div>
+
+  <div class="man" id="man">
+    <div><h3>¿Preferís sin API key? Usalo con el chat de Gemini</h3>
+      <ol><li>Tocá <b>Copiar instrucciones</b>.</li><li>Abrí un chat nuevo en Gemini, adjuntá las fotos o PDF y pegá las instrucciones.</li><li>Copiá toda la respuesta, pegala acá abajo y tocá <b>Cargar respuesta</b>.</li></ol>
+      <button class="btn pri" id="mcopy" type="button">Copiar instrucciones</button>
+    </div>
+    <div><textarea id="mtxt" placeholder="Pegá acá la respuesta JSON de Gemini (el bloque que empieza con { o [ )" aria-label="Respuesta de Gemini"></textarea>
+      <div class="macts"><button class="btn" id="mload" type="button">Cargar respuesta</button><span class="note" id="mstat" aria-live="polite"></span></div>
+    </div>
+  </div>
+</div></section>
+
+<section class="band" style="padding-top:0"><div class="wrap"><div class="files" id="files"></div></div></section>
+
+<section class="band" id="rev" style="padding-top:8px"><div class="wrap">
+  <div class="sub"><h2>Revisión</h2><span class="mut" style="font-size:14px">Amarillo = Gemini no está seguro. Todo se puede corregir antes de copiar.</span></div>
+  <div id="recs"><div class="empty">Cuando leas documentos, cada fila aparece acá con sus campos agrupados como en el tracker: factura y OC, logística, aduana, costos y seguimiento.</div></div>
+</div></section>
+
+<section class="band" id="out"><div class="wrap">
+  <div class="sub"><h2>Pasar al tracker</h2><span class="mut" style="font-size:14px" id="outcount">0 filas listas</span></div>
+  <div class="panes">
+    <div class="pane"><h3><i></i>Hoja OC_SAP</h3><p class="note" style="margin:6px 0 0">Las columnas W–X son fórmulas: no se copian.</p><div class="blks" id="bSAP"></div></div>
+    <div class="pane"><h3><i></i>Hoja Embarques</h3><p class="note" style="margin:6px 0 0">Se pega un solo bloque, de P a BA. A–O y BB–BQ son fórmulas del tracker (OC y factura aparecen solas desde OC_SAP).</p><div class="blks" id="bEMB"></div></div>
+  </div>
+  <div class="how">
+    <ol>
+      <li>En OC_SAP, parate en la columna <b>A</b> de la primera fila libre y pegá (Ctrl+V).</li>
+      <li>En Embarques, parate en la columna <b>P</b> de esa <b>misma fila</b> y pegá. La OC y la factura ya aparecen solas.</li>
+      <li>Si Excel avisa que la celda está protegida, estás pegando sobre una fórmula: revisá la columna. No se borra nada.</li>
+    </ol>
+    <div class="xbtns">
+      <button class="btn pri" id="xl" type="button" disabled>Descargar Excel</button>
+    </div>
+  </div>
+  <textarea id="fallback" hidden readonly aria-label="Texto para copiar a mano"></textarea>
+</div></section>
+<div id="toast" role="status"></div>
+
+<script>
+{
+/* Opcional: solo para hosting privado/intranet (NO subir una clave a repositorios públicos) */
+const EMBEDDED_API_KEY = "";
+const API_BASE = "https://generativelanguage.googleapis.com/v1beta";
+const MAX_IMGS = 16;
+
+const COLS = {"SAP":[["id","ID","in","text",0,"Claves de enlace","404040"],["oc","Nº OC","in","text",0,"SAP · Pedido (OC)","1F4E79"],["tipo","Tipo registro","in","text",0,"SAP · Pedido (OC)","1F4E79"],["foc","Fecha OC","in","date",0,"SAP · Pedido (OC)","1F4E79"],["codprov","Cód. proveedor","in","text",0,"SAP · Pedido (OC)","1F4E79"],["prov","Proveedor","in","text",0,"SAP · Pedido (OC)","1F4E79"],["rubro","Rubro","in","text",0,"SAP · Pedido (OC)","1F4E79"],["desc","Descripción","in","text",0,"SAP · Pedido (OC)","1F4E79"],["inco","Incoterm","in","text",0,"SAP · Pedido (OC)","1F4E79"],["cond","Condición de pago","in","text",0,"SAP · Pedido (OC)","1F4E79"],["delpo","Delivery según PO","in","date",0,"SAP · Pedido (OC)","1F4E79"],["fact","Nº factura","in","text",0,"SAP · Factura / Contable","2E75B6"],["ffact","Fecha factura","in","date",0,"SAP · Factura / Contable","2E75B6"],["mon","Moneda","in","text",0,"SAP · Factura / Contable","2E75B6"],["total","Total factura","in","num",0,"SAP · Factura / Contable","2E75B6"],["fadm","Factura entregada a administración ◆","in","date",1,"SAP · Factura / Contable","2E75B6"],["venc","Vencimiento factura ◆","in","date",1,"SAP · Factura / Contable","2E75B6"],["fpago","Fecha de pago ◆","in","date",1,"SAP · Factura / Contable","2E75B6"],["doccont","Doc. contable ◆","in","text",1,"SAP · Factura / Contable","2E75B6"],["docprev","Doc. previsión factura ◆","in","text",1,"SAP · Factura / Contable","2E75B6"],["migo","Fecha MIGO ◆","in","date",1,"SAP · Factura / Contable","2E75B6"],["suf","Sufijo clave (solo si OC+factura se repiten)","in","text",0,"Control","595959"],["clave","Clave (OC|factura)","f","text",0,"Control","595959"],["ctrl","Control clave","f","text",0,"Control","595959"]],"EMB":[["id","ID ↺","f","text",0,"Claves: vienen solas de OC_SAP (misma fila, no tipear)","404040"],["oc","Nº OC ↺","f","text",0,"Claves: vienen solas de OC_SAP (misma fila, no tipear)","404040"],["fact","Nº factura ↺","f","text",0,"Claves: vienen solas de OC_SAP (misma fila, no tipear)","404040"],["suf","Sufijo clave ↺","f","text",0,"Claves: vienen solas de OC_SAP (misma fila, no tipear)","404040"],["clave","Clave (OC|factura)","f","text",0,"Claves: vienen solas de OC_SAP (misma fila, no tipear)","404040"],["fila","Fila en OC_SAP","f","text",0,"Claves: vienen solas de OC_SAP (misma fila, no tipear)","404040"],["enlace","Enlace con OC_SAP","f","text",0,"Claves: vienen solas de OC_SAP (misma fila, no tipear)","404040"],["tipo","Tipo registro ↺","f","text",0,"Traído de OC_SAP por fórmula (no tipear)","7F6000"],["foc","Fecha OC ↺","f","date",0,"Traído de OC_SAP por fórmula (no tipear)","7F6000"],["prov","Proveedor ↺","f","text",0,"Traído de OC_SAP por fórmula (no tipear)","7F6000"],["mon","Moneda ↺","f","text",0,"Traído de OC_SAP por fórmula (no tipear)","7F6000"],["total","Total factura ↺","f","num",0,"Traído de OC_SAP por fórmula (no tipear)","7F6000"],["venc","Vencimiento factura ↺ ◆","f","date",1,"Traído de OC_SAP por fórmula (no tipear)","7F6000"],["fpago","Fecha de pago ↺ ◆","f","date",1,"Traído de OC_SAP por fórmula (no tipear)","7F6000"],["migo","Fecha MIGO ↺ ◆","f","date",1,"Traído de OC_SAP por fórmula (no tipear)","7F6000"],["delreal","Delivery real","in","date",0,"Manual · Logística","ED7D31"],["shipins","Shipping instructions","in","date",0,"Manual · Logística","ED7D31"],["pickup","Pickup","in","date",0,"Manual · Logística","ED7D31"],["bl","BL date / closing","in","date",0,"Manual · Logística","ED7D31"],["via","Vía","in","text",0,"Manual · Logística","ED7D31"],["origen","Origen","in","text",0,"Manual · Logística","ED7D31"],["buque","Buque / medio","in","text",0,"Manual · Logística","ED7D31"],["guia","Guía / tracking (AWB, BL)","in","text",0,"Manual · Logística","ED7D31"],["fwd","Forwarder","in","text",0,"Manual · Logística","ED7D31"],["etd","ETD","in","date",0,"Manual · Logística","ED7D31"],["eta","ETA","in","date",0,"Manual · Logística","ED7D31"],["fondos","Fondos: fecha necesidad","in","date",0,"Manual · Logística","ED7D31"],["banco","Banco","in","text",0,"Manual · Logística","ED7D31"],["fofic","Fecha oficialización","in","date",0,"Manual · Aduana / Despacho","BF8F00"],["ndesp","Nº despacho","in","text",0,"Manual · Aduana / Despacho","BF8F00"],["iddoc","ID Doc. (despacho) ◆","in","text",1,"Manual · Aduana / Despacho","BF8F00"],["desp","Despachante","in","text",0,"Manual · Aduana / Despacho","BF8F00"],["doccdesp","Doc. contable despacho ◆","in","text",1,"Manual · Aduana / Despacho","BF8F00"],["docdhl","Doc. DHL ◆","in","text",1,"Manual · Aduana / Despacho","BF8F00"],["lib","Liberada de aduana","in","date",0,"Manual · Aduana / Despacho","BF8F00"],["arribo","Arribo a RC","in","date",0,"Manual · Aduana / Despacho","BF8F00"],["fob","FOB (USD)","in","num",0,"Costos (USD)","548235"],["flete","Flete (USD)","in","num",0,"Costos (USD)","548235"],["seguro","Seguro (USD)","in","num",0,"Costos (USD)","548235"],["cifc","CIF cargado (USD)","in","num",0,"Costos (USD)","548235"],["peso","Peso (kg) ◆","in","num",1,"Costos (USD)","548235"],["p_der","Derecho imp. %","in","pct",0,"Alícuotas","375623"],["p_te","Tasa estad. %","in","pct",0,"Alícuotas","375623"],["p_iva","IVA %","in","pct",0,"Alícuotas","375623"],["p_iva3431","IVA RG 3431 %","in","pct",0,"Alícuotas","375623"],["p_antg","Anticipo Ganancias %","in","pct",0,"Alícuotas","375623"],["p_gan","Imp. Ganancias %","in","pct",0,"Alícuotas","375623"],["p_iibb","IIBB %","in","pct",0,"Alícuotas","375623"],["resafip","Res. AFIP (USD fijo)","in","num",0,"Alícuotas","375623"],["status","Status (descripción)","in","text",0,"Seguimiento","595959"],["sfecha","Status: fecha","in","date",0,"Seguimiento","595959"],["usuario","Usuario","in","text",0,"Seguimiento","595959"],["obs","Observaciones","in","text",0,"Seguimiento","595959"],["cif","CIF (USD)","f","num",0,"Calculado (fórmulas, no tipear)","7030A0"],["u_der","Derecho imp. (USD)","f","num",0,"Calculado (fórmulas, no tipear)","7030A0"],["u_te","Tasa estad. (USD)","f","num",0,"Calculado (fórmulas, no tipear)","7030A0"],["u_iva","IVA (USD)","f","num",0,"Calculado (fórmulas, no tipear)","7030A0"],["u_iva3431","IVA RG 3431 (USD)","f","num",0,"Calculado (fórmulas, no tipear)","7030A0"],["u_antg","Anticipo Ganancias (USD)","f","num",0,"Calculado (fórmulas, no tipear)","7030A0"],["u_gan","Imp. Ganancias (USD)","f","num",0,"Calculado (fórmulas, no tipear)","7030A0"],["u_iibb","IIBB (USD)","f","num",0,"Calculado (fórmulas, no tipear)","7030A0"],["tottrib","Total tributos (USD)","f","num",0,"Calculado (fórmulas, no tipear)","7030A0"],["totars","Total estimado (ARS)","f","num",0,"Calculado (fórmulas, no tipear)","7030A0"],["ocprov","OC / Proveedor","f","text",0,"Calculado (fórmulas, no tipear)","7030A0"],["d1","Días háb. ETA → oficialización ◆","f","text",1,"Calculado (fórmulas, no tipear)","7030A0"],["d2","Días háb. oficialización → liberación ◆","f","text",1,"Calculado (fórmulas, no tipear)","7030A0"],["d3","Días háb. ETA → liberación ◆","f","text",1,"Calculado (fórmulas, no tipear)","7030A0"],["etapa","Etapa (calculada)","f","text",0,"Calculado (fórmulas, no tipear)","7030A0"],["epago","Estado de pago (calculado)","f","text",0,"Calculado (fórmulas, no tipear)","7030A0"]]};
+
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const PDFJS = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/";
+const EXCELJS = "https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js";
+const KEY = "lectorTracker.v1";
+const API_STORAGE_KEY = "lectorTracker.geminiKey";
+
+/* ---------- column model ---------- */
+const colL = n => { let s = ""; n++; while (n) { const m = (n - 1) % 26; s = String.fromCharCode(65 + m) + s; n = (n - m - 1) / 26; } return s; };
+const TYPE = {}, LABEL = {};
+for (const sh of ["SAP", "EMB"]) for (const [k, h, kind, t] of COLS[sh]) if (kind === "in") { TYPE[k] = t; LABEL[k] ??= h.replace(/ [◆↺]/g, ""); }
+LABEL.tipo = "Tipo registro"; LABEL.fact = "Nº factura"; LABEL.oc = "Nº OC";
+const blocks = sh => { const out = []; let cur = null; COLS[sh].forEach((c, i) => { if (c[2] === "in") { if (!cur) cur = { a: i, b: i }; else cur.b = i; } else if (cur) { out.push(cur); cur = null; } }); if (cur) out.push(cur); return out; };
+
+const GROUPS = [
+  ["Factura y orden de compra", ["oc","fact","prov","codprov","ffact","mon","total","venc","foc","desc","inco","cond","delpo","rubro"]],
+  ["Logística", ["via","origen","buque","guia","fwd","bl","etd","eta","delreal","shipins","pickup","fondos","banco"]],
+  ["Aduana", ["fofic","ndesp","desp","lib","arribo","iddoc","doccdesp","docdhl"]],
+  ["Costos y tributos (USD)", ["fob","flete","seguro","cifc","peso","p_der","p_te","p_iva","p_iva3431","p_antg","p_gan","p_iibb","resafip"]],
+  ["Seguimiento", ["tipo","status","sfecha","usuario","obs","id","suf"]],
+];
+const HELP = {
+  oc:'Nº de orden de compra / PO / pedido del comprador (ej. 5502294666). Varias: separadas con " + "',
+  foc:"Fecha de la orden de compra", prov:"Proveedor / exportador / vendedor (razón social completa)",
+  codprov:"Código de proveedor del comprador, si figura", desc:"Descripción breve de la mercadería (hasta 80 caracteres)",
+  inco:'Incoterm con lugar (ej. "FCA Ranipet, India", "EXW Marinha Grande")', cond:'Condición de pago como figura (ej. "90 días fecha factura")',
+  delpo:"Fecha de entrega pactada en la OC", fact:'Nº de factura comercial. Varias: separadas con "; "', ffact:"Fecha de la factura",
+  mon:"Moneda de la factura en código ISO (USD, EUR, BRL, CNY, CLP, ARS)", total:"Importe total de la factura, en su moneda",
+  venc:"Fecha de vencimiento de la factura, si figura", delreal:"Fecha en que la mercadería quedó lista en origen",
+  shipins:"Fecha de las shipping instructions", pickup:"Fecha de retiro / pickup",
+  bl:'Fecha del BL / AWB / CRT (fecha "on board" o de emisión)',
+  via:'Vía y equipo: Marítimo, Aéreo, Camión, Courier; con contenedores si figuran (ej. "FCL 1x40", "LCL", "2 camiones")',
+  origen:"País de origen o procedencia", buque:"Buque y viaje, vuelo o transporte", guia:"Nº de BL, AWB, guía courier o CRT",
+  fwd:"Forwarder / transitario / courier", etd:"Fecha estimada de salida (ETD)", eta:"Fecha estimada de llegada (ETA)",
+  fofic:"Fecha de oficialización del despacho", ndesp:"Nº de despacho de importación (ej. 26001IC04012345A)",
+  desp:"Despachante de aduana", lib:"Fecha de libramiento / liberación en aduana",
+  fob:"FOB en USD (solo si el documento lo da en USD)", flete:"Flete en USD (solo si figura en USD)", seguro:"Seguro en USD (solo si figura en USD)",
+  cifc:"CIF o valor en aduana en USD, si figura directo", peso:"Peso bruto total en kg",
+  p_der:"Derecho de importación %", p_te:"Tasa de estadística %", p_iva:"IVA %", p_iva3431:"IVA adicional (RG 3431) %",
+  p_antg:"Anticipo de Ganancias %", p_gan:"Impuesto a las Ganancias %", p_iibb:"Percepción de IIBB %",
+  resafip:"Tasa o arancel fijo en USD (Res. AFIP/ARCA), si figura",
+  status:'Estado en pocas palabras si se deduce (ej. "Embarcada", "Oficializada")', obs:"Notas útiles: qué documento es, datos raros, cosas para verificar",
+};
+const EXTRACT = Object.keys(HELP);
+
+/* ---------- state ---------- */
+let files = [], recs = [], busy = false, ctl = null;
+const S = { same: false, det: true, loc: "es", ini: "", model: "gemini-3.8-flash", theme: "" };
+let apiKey = EMBEDDED_API_KEY;
+try {
+  const s = JSON.parse(localStorage.getItem(KEY) || "{}");
+  if (Array.isArray(s.recs)) recs = s.recs;
+  Object.assign(S, s.S || {});
+  const savedKey = localStorage.getItem(API_STORAGE_KEY);
+  if (savedKey) apiKey = savedKey;
+} catch (e) {}
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify({ recs, S })); } catch (e) {} };
+const saveKey = k => {
+  apiKey = (k || "").trim();
+  try {
+    if (apiKey) localStorage.setItem(API_STORAGE_KEY, apiKey);
+    else localStorage.removeItem(API_STORAGE_KEY);
+  } catch (e) {}
+  updateApiUI();
+};
+const toast = m => { const t = $("#toast"); t.textContent = m; t.classList.add("on"); clearTimeout(toast.h); toast.h = setTimeout(() => t.classList.remove("on"), 2800); };
+
+/* ---------- API config UI ---------- */
+function updateApiUI() {
+  const has = !!apiKey;
+  $("#apipill").classList.toggle("ok", has);
+  $("#apipilltxt").textContent = has ? `API lista · ${S.model}` : "Configurar API key";
+  renderFiles();
+}
+$("#apipill").onclick = () => { $("#apibox").hidden = !$("#apibox").hidden; };
+$("#apikey").value = apiKey;
+$("#apikey").oninput = e => saveKey(e.target.value);
+$("#keyeye").onclick = () => {
+  const inp = $("#apikey");
+  const show = inp.type === "password";
+  inp.type = show ? "text" : "password";
+  $("#keyeye").textContent = show ? "Ocultar" : "Ver";
+};
+$("#keyclr").onclick = () => { $("#apikey").value = ""; saveKey(""); $("#apistat").textContent = "Clave borrada de este navegador."; toast("API key borrada"); };
+$("#model").onchange = e => { S.model = e.target.value; save(); updateApiUI(); };
+$("#checkapi").onclick = async () => {
+  if (!apiKey) { $("#apistat").textContent = "Pegá primero tu API key de Google AI Studio."; toast("Falta la API key"); return; }
+  const btn = $("#checkapi"); btn.disabled = true; btn.textContent = "Probando…";
+  $("#apistat").textContent = "Verificando clave y cargando modelos disponibles…";
+  try {
+    const res = await fetch(`${API_BASE}/models`, { headers: { "x-goog-api-key": apiKey } });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data?.error?.message || `Error HTTP ${res.status}`);
+    const list = (data.models || [])
+      .filter(m => Array.isArray(m.supportedGenerationMethods) && m.supportedGenerationMethods.includes("generateContent"))
+      .map(m => ({ id: String(m.name || "").replace(/^models\//, ""), label: m.displayName || m.name }))
+      .filter(m => /^gemini-/i.test(m.id) && !/(tts|image|embedding|live|robotics|computer-use|deep-research|aqa)/i.test(m.id));
+    if (list.length) {
+      const sel = $("#model"), prev = sel.value;
+      sel.innerHTML = list.map(m => `<option value="${esc(m.id)}">${esc(m.id)} — ${esc(m.label)}</option>`).join("");
+      if (list.some(m => m.id === prev)) sel.value = prev;
+      else { S.model = list[0].id; sel.value = S.model; save(); }
+    }
+    $("#apistat").textContent = `Clave válida ✓ (${list.length} modelos Gemini disponibles).`;
+    $("#apibox").hidden = true;
+    updateApiUI();
+    toast("API key conectada ✓");
+  } catch (e) {
+    $("#apistat").textContent = `No se pudo validar: ${e.message}`;
+    toast("Error al validar API key");
+  } finally { btn.disabled = false; btn.textContent = "Probar clave"; }
+};
+
+function applyTheme() {
+  if (S.theme) document.documentElement.setAttribute("data-theme", S.theme);
+  else document.documentElement.removeAttribute("data-theme");
+}
+$("#themeBtn").onclick = () => {
+  const dark = S.theme ? S.theme === "dark" : matchMedia("(prefers-color-scheme:dark)").matches;
+  S.theme = dark ? "light" : "dark";
+  applyTheme(); save();
+};
+
+/* ---------- values ---------- */
+const pad = n => String(n).padStart(2, "0");
+function parseNum(s) {
+  if (typeof s === "number") return isFinite(s) ? s : null;
+  s = String(s ?? "").replace(/[^\d.,-]/g, ""); if (!s || !/\d/.test(s)) return null;
+  const d = s.lastIndexOf("."), c = s.lastIndexOf(",");
+  if (d > -1 && c > -1) s = d > c ? s.replace(/,/g, "") : s.replace(/\./g, "").replace(",", ".");
+  else if (c > -1) s = /^\-?\d{1,3}(,\d{3})+$/.test(s) && !S.loc.startsWith("es") ? s.replace(/,/g, "") : s.replace(/\./g, "").replace(",", ".");
+  else if (d > -1 && /^\-?\d{1,3}(\.\d{3})+$/.test(s)) s = s.replace(/\./g, "");
+  const n = parseFloat(s); return isFinite(n) ? n : null;
+}
+function parseDate(s) {
+  s = String(s ?? "").trim(); let m;
+  if ((m = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/))) return ok(+m[1], +m[2], +m[3]);
+  if ((m = s.match(/^(\d{1,2})[\/.\-](\d{1,2})[\/.\-](\d{2,4})$/))) return ok(+m[3] < 100 ? 2000 + +m[3] : +m[3], +m[2], +m[1]);
+  return null;
+  function ok(y, mo, d) { const t = new Date(y, mo - 1, d); return t.getFullYear() === y && t.getMonth() === mo - 1 && t.getDate() === d ? `${y}-${pad(mo)}-${pad(d)}` : null; }
+}
+function norm(k, v) {
+  if (v === null || v === undefined || v === "") return "";
+  const t = TYPE[k];
+  if (t === "date") return parseDate(v) ?? String(v);
+  if (t === "num" || t === "pct") { let n = parseNum(v); return n === null ? String(v) : n; }
+  return String(v).replace(/\s+/g, " ").trim();
+}
+function disp(k, v) {
+  if (v === "" || v == null) return "";
+  const t = TYPE[k];
+  if (t === "date" && /^\d{4}-\d\d-\d\d$/.test(v)) { const [y, m, d] = v.split("-"); return `${d}/${m}/${y}`; }
+  if ((t === "num" || t === "pct") && typeof v === "number") return v.toLocaleString(S.loc === "es" ? "es-AR" : "en-US", { maximumFractionDigits: 4 }) + (t === "pct" ? "%" : "");
+  return String(v);
+}
+const valid = (k, v) => v === "" || (TYPE[k] === "date" ? /^\d{4}-\d\d-\d\d$/.test(v) : (TYPE[k] === "num" || TYPE[k] === "pct") ? typeof v === "number" : true);
+function cellText(k, v) {
+  if (v === "" || v == null) return "";
+  const t = TYPE[k], es = S.loc === "es";
+  if (t === "date" && /^\d{4}-\d\d-\d\d$/.test(v)) { const [y, m, d] = v.split("-"); return es ? `${d}/${m}/${y}` : v; }
+  if (t === "num" && typeof v === "number") return es ? String(v).replace(".", ",") : String(v);
+  if (t === "pct" && typeof v === "number") return (es ? String(v).replace(".", ",") : String(v)) + "%";
+  return String(v).replace(/[\t\r\n]+/g, " ");
+}
+const recVal = (r, k) => k === "usuario" ? (r.f.usuario || S.ini || "") : k === "tipo" ? (r.f.tipo || "Normal") : (r.f[k] ?? "");
+
+/* ---------- files ---------- */
+const fi = $("#fi"), fc = $("#fc"), drop = $("#drop");
+$("#pick").onclick = () => fi.click(); $("#cam").onclick = () => fc.click();
+fi.onchange = () => { addFiles(fi.files); fi.value = ""; }; fc.onchange = () => { addFiles(fc.files); fc.value = ""; };
+drop.addEventListener("dragover", e => { e.preventDefault(); drop.classList.add("over"); });
+drop.addEventListener("dragleave", () => drop.classList.remove("over"));
+drop.addEventListener("drop", e => { e.preventDefault(); drop.classList.remove("over"); addFiles(e.dataTransfer.files); });
+let fid = 0;
+function addFiles(list) {
+  for (const f of list) {
+    const pdf = f.type === "application/pdf" || /\.pdf$/i.test(f.name);
+    files.push({ id: ++fid, file: f, name: f.name || "foto.jpg", pdf, st: "Listo para leer", cls: "", prep: null, thumb: "" });
+  }
+  renderFiles();
+  files.forEach(x => { if (!x.thumb && !x.prep) prepare(x).catch(err => { x.st = err.message || "No se pudo abrir"; x.cls = "err"; renderFiles(); }); });
+}
+function renderFiles() {
+  $("#files").innerHTML = files.map(x => `<div class="chip">${x.thumb ? `<img alt="" src="${esc(x.thumb)}">` : `<span class="ph">${x.pdf ? "PDF" : "IMG"}</span>`}<div><div class="nm" title="${esc(x.name)}">${esc(x.name)}</div><div class="st ${x.cls}">${esc(x.st)}</div></div><button type="button" data-rm="${x.id}" aria-label="Quitar ${esc(x.name)}">×</button></div>`).join("");
+  const pend = files.filter(x => x.cls !== "ok" && x.cls !== "err").length;
+  $("#go").disabled = busy ? false : !pend || !apiKey;
+  $("#go").textContent = busy ? "Detener" : "Leer documentos";
+  if (!busy) {
+    if (!apiKey) $("#gostat").textContent = "Ingresá tu API key de Google AI Studio arriba para leer directo.";
+    else $("#gostat").textContent = !files.length ? "Todavía no hay archivos." : pend ? `${pend} archivo${pend > 1 ? "s" : ""} para leer.` : "Todo leído. Revisá abajo.";
+  }
+}
+$("#files").onclick = e => { const b = e.target.closest("[data-rm]"); if (!b || busy) return; files = files.filter(x => x.id !== +b.dataset.rm); renderFiles(); };
+
+function loadScript(src) { return new Promise((res, rej) => { const s = document.createElement("script"); s.src = src; s.onload = res; s.onerror = () => rej(new Error("No cargó " + src)); document.head.append(s); }); }
+let pdfReady = null;
+const pdfLib = () => pdfReady ??= (async () => { await loadScript(PDFJS + "pdf.min.js"); await loadScript(PDFJS + "pdf.worker.min.js"); window.pdfjsLib.GlobalWorkerOptions.workerSrc = PDFJS + "pdf.worker.min.js"; return window.pdfjsLib; })();
+
+async function openImage(f) {
+  try { return await createImageBitmap(f, { imageOrientation: "from-image" }); } catch (e) {}
+  return await new Promise((res, rej) => { const img = new Image(); img.onload = () => res(img); img.onerror = () => rej(new Error("Formato de imagen no soportado en este navegador (probá JPG o PNG)")); img.src = URL.createObjectURL(f); });
+}
+const jpeg = (c, q = .88) => new Promise((res, rej) => c.toBlob(b => b ? res(b) : rej(new Error("No se pudo convertir")), "image/jpeg", q));
+function draw(src, sx, sy, sw, sh, max) { const k = Math.min(1, max / Math.max(sw, sh)); const c = document.createElement("canvas"); c.width = Math.round(sw * k); c.height = Math.round(sh * k); const g = c.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height); g.drawImage(src, sx, sy, sw, sh, 0, 0, c.width, c.height); return c; }
+async function pieces(src, w, h) {
+  const out = [];
+  if (S.det && h > w * 1.15) { const hh = Math.round(h * .56); out.push(await jpeg(draw(src, 0, 0, w, hh, 1800))); out.push(await jpeg(draw(src, 0, h - hh, w, hh, 1800))); }
+  else if (S.det && w > h * 1.35) { const ww = Math.round(w * .56); out.push(await jpeg(draw(src, 0, 0, ww, h, 1800))); out.push(await jpeg(draw(src, w - ww, 0, ww, h, 1800))); }
+  else out.push(await jpeg(draw(src, 0, 0, w, h, 1800)));
+  return out;
+}
+async function prepare(x) {
+  const det = S.det;
+  if (x.prep && x.prep.det === det) return x.prep;
+  const blobs = [], pages = []; let text = "", npages = 1;
+  if (x.pdf) {
+    x.st = "Abriendo PDF…"; renderFiles();
+    const lib = await pdfLib();
+    const doc = await lib.getDocument({ data: await x.file.arrayBuffer(), isEvalSupported: false }).promise;
+    npages = doc.numPages;
+    for (let p = 1; p <= Math.min(npages, 8); p++) {
+      const page = await doc.getPage(p), v1 = page.getViewport({ scale: 1 });
+      const v = page.getViewport({ scale: Math.min(3, 2200 / Math.max(v1.width, v1.height)) });
+      const c = document.createElement("canvas"); c.width = Math.ceil(v.width); c.height = Math.ceil(v.height);
+      const g = c.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height);
+      await page.render({ canvasContext: g, viewport: v }).promise;
+      pages.push(c);
+      try { const tc = await page.getTextContent(); text += `\n[Página ${p}]\n` + tc.items.map(i => i.str + (i.hasEOL ? "\n" : " ")).join(""); } catch (e) {}
+    }
+  } else { const im = await openImage(x.file); const w = im.width || im.naturalWidth, h = im.height || im.naturalHeight; const c = draw(im, 0, 0, w, h, 2400); pages.push(c); }
+  if (!x.thumb) { const t = draw(pages[0], 0, 0, pages[0].width, pages[0].height, 120); x.thumb = t.toDataURL("image/jpeg", .6); }
+  for (const c of pages) blobs.push(...await pieces(c, c.width, c.height));
+  text = text.replace(/[ \t]+/g, " ").trim();
+  x.prep = { det, blobs, text: text.length > 30 ? text.slice(0, 20000) : "", npages };
+  if (x.cls !== "ok") { x.st = x.pdf ? `${npages} página${npages > 1 ? "s" : ""} · listo para leer` : "Listo para leer"; }
+  renderFiles(); return x.prep;
+}
+
+/* ---------- Gemini REST API ---------- */
+function blobToBase64(blob) {
+  return new Promise((res, rej) => {
+    const r = new FileReader();
+    r.onload = () => res(String(r.result).split(",")[1] || "");
+    r.onerror = () => rej(new Error("No se pudo codificar la imagen"));
+    r.readAsDataURL(blob);
+  });
+}
+
+async function callGeminiJSON(promptText, imageBlobs, signal) {
+  const parts = [{ text: promptText }];
+  for (const b of imageBlobs) {
+    parts.push({ inline_data: { mime_type: "image/jpeg", data: await blobToBase64(b) } });
+  }
+  const url = `${API_BASE}/models/${encodeURIComponent(S.model)}:generateContent`;
+  const res = await fetch(url, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
+    body: JSON.stringify({
+      contents: [{ role: "user", parts }],
+      generationConfig: { responseMimeType: "application/json", temperature: 0.1 }
+    }),
+    signal
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    const msg = data?.error?.message || "";
+    const err = new Error(
+      res.status === 401 || res.status === 403 ? "API key inválida o sin permiso para este modelo." :
+      res.status === 404 ? `Modelo "${S.model}" no disponible. Probá otro en la configuración.` :
+      res.status === 429 ? "Límite de uso alcanzado (cuota gratuita). Esperá un momento y reintentá." :
+      res.status === 400 ? `Solicitud rechazada${msg ? ": " + msg : "."}` :
+      `Error de Google (${res.status})${msg ? ": " + msg : "."}`
+    );
+    err.status = res.status;
+    throw err;
+  }
+  const cand = data?.candidates?.[0];
+  const raw = (cand?.content?.parts || []).filter(p => !p.thought && typeof p.text === "string").map(p => p.text).join("\n").trim();
+  const parsed = parseLoose(raw);
+  if (!parsed || typeof parsed !== "object") throw new Error("Gemini devolvió un formato inesperado. Probá de nuevo.");
+  return parsed;
+}
+
+function makeRec(res, names, extra, n) {
+  const c = res && typeof res === "object" ? (res.campos || res.fields || {}) : {};
+  const f = {}; for (const k of EXTRACT) if (c[k] !== undefined && c[k] !== null && c[k] !== "") f[k] = norm(k, c[k]);
+  const dud = Array.isArray(res?.dudosos) ? res.dudosos.filter(k => k in f) : [];
+  let notas = typeof res?.notas === "string" ? res.notas : "";
+  if (extra) notas = (notas ? notas + " " : "") + extra;
+  return { id: Date.now() + "" + (n || 0) + Math.random().toString(36).slice(2, 6), files: names, tipo: String(res?.tipo_documento || "Documento").slice(0, 80), f, dud, notas, all: false };
+}
+const FIELDLIST = () => EXTRACT.map(k => `- ${k}: ${HELP[k]}`).join("\n");
+const RULES = `- Poné solo los campos que realmente figuran. No inventes ni deduzcas fechas o importes que no estén escritos.
+- Fechas en formato AAAA-MM-DD. Ojo: en documentos argentinos y europeos 03/04/2026 es 3 de abril; en documentos de EE.UU. es 4 de marzo. Si es ambiguo, ponelo en dudosos.
+- Importes como número con punto decimal y sin separador de miles (12500.5). Porcentajes como número (21 para 21%).
+- Texto manuscrito o borroso: transcribí lo que se lee y agregá la clave a "dudosos". También cualquier dato del que no estés seguro.
+- Si dos documentos de la misma operación se contradicen, usá el más confiable (despacho > factura > BL > nota) y explicalo en notas.
+- "tipo_documento": nombre corto del o los documentos (ej. "Factura comercial + BL").
+- "notas": máximo 2 frases en español, solo si hay algo para avisar.`;
+
+function manualPrompt() {
+  return `Sos analista de comercio exterior en Argentina (importaciones). Te adjunto fotos o PDF de documentos de importación (factura comercial, proforma, orden de compra, packing list, BL, AWB, CRT, MIC/DTA, despacho, liquidación del despachante o notas escritas a mano).
+Extraé los datos para un tracker de importaciones. Campos posibles (clave: qué es):
+${FIELDLIST()}
+
+Reglas:
+- Respondé SOLO con JSON dentro de un bloque de código, sin texto antes ni después.
+- Un objeto por OPERACIÓN: {"tipo_documento": "…", "campos": {"clave": valor, …}, "dudosos": ["clave", …], "notas": "…"}. Si los documentos son de una sola operación (por ejemplo factura + BL del mismo embarque), combinalos en un solo objeto. Si son de operaciones distintas, devolvé un array con un objeto por operación.
+${RULES}`;
+}
+function prompt(group, nImgs, texts) {
+  return `Sos analista de comercio exterior en Argentina (importaciones). Te paso ${nImgs} imagen(es) de ${group.length > 1 ? `${group.length} documentos de UNA MISMA operación de importación` : "un documento de importación"}: puede ser factura comercial, proforma, orden de compra, packing list, BL, AWB, CRT, MIC/DTA, despacho de importación, liquidación del despachante o una nota escrita a mano. Las imágenes pueden ser recortes de la mitad superior e inferior de la misma página, con una franja repetida.
+Archivos: ${group.map(x => x.name).join(", ")}.
+${texts ? `Texto que se pudo sacar de los PDF (puede estar incompleto o desordenado; si choca con la imagen, manda la imagen):\n"""${texts}"""\n` : ""}
+Extraé los datos para un tracker de importaciones. Campos posibles (clave: qué es):
+${FIELDLIST()}
+
+Reglas:
+- Respondé SOLO un objeto JSON: {"tipo_documento": "…", "campos": {"clave": valor, …}, "dudosos": ["clave", …], "notas": "…"}
+- Si hay varios documentos, combiná todo en un solo registro.
+${RULES}`;
+}
+
+$("#go").onclick = async () => {
+  if (busy) { ctl?.abort(); return; }
+  const todo = files.filter(x => x.cls !== "ok" && x.cls !== "err");
+  if (!todo.length || !apiKey) return;
+  busy = true; renderFiles();
+  const groups = S.same ? [todo] : todo.map(x => [x]);
+  for (let gi = 0; gi < groups.length && busy; gi++) {
+    const g = groups[gi];
+    $("#gostat").textContent = `Leyendo ${gi + 1} de ${groups.length}…`;
+    try {
+      for (const x of g) { x.st = "Preparando…"; x.cls = ""; } renderFiles();
+      const preps = []; for (const x of g) preps.push(await prepare(x));
+      let imgs = preps.flatMap(p => p.blobs); const cut = imgs.length > MAX_IMGS; imgs = imgs.slice(0, MAX_IMGS);
+      const texts = preps.map((p, i) => p.text ? `[${g[i].name}]\n${p.text}` : "").filter(Boolean).join("\n\n").slice(0, 40000);
+      for (const x of g) x.st = "Gemini está leyendo…"; renderFiles();
+      ctl = new AbortController();
+      const res = await callGeminiJSON(prompt(g, imgs.length, texts), imgs, ctl.signal);
+      let extra = cut ? `Se leyeron solo las primeras ${MAX_IMGS} partes de las páginas.` : "";
+      if (preps.find(p => p.npages > 8)) extra += (extra ? " " : "") + "De los PDF largos se leyeron las primeras 8 páginas.";
+      recs.unshift(makeRec(res, g.map(x => x.name), extra, gi));
+      for (const x of g) { x.st = "Leído ✓"; x.cls = "ok"; }
+      save(); renderRecs();
+    } catch (e) {
+      const cancelled = e?.name === "AbortError";
+      for (const x of g) { x.st = cancelled ? "Detenido" : (e?.message || "Hubo un problema de conexión."); x.cls = cancelled ? "" : "err"; }
+      if (cancelled || [401, 403, 404, 429].includes(e?.status)) { busy = false; toast(cancelled ? "Detenido." : e.message); }
+    }
+    renderFiles();
+  }
+  busy = false; ctl = null; renderFiles();
+};
+
+/* ---------- review ---------- */
+function renderRecs() {
+  const box = $("#recs");
+  if (!recs.length) { box.innerHTML = `<div class="empty">Cuando leas documentos, cada fila aparece acá con sus campos agrupados como en el tracker: factura y OC, logística, aduana, costos y seguimiento.</div>`; renderOut(); return; }
+  box.innerHTML = recs.map(r => {
+    const nd = r.dud.length;
+    const grp = GROUPS.map(([t, ks]) => {
+      const show = ks.filter(k => r.all || recVal(r, k) !== "" && !(k === "tipo" && !r.f.tipo) && !(k === "usuario" && !r.f.usuario));
+      if (!show.length) return "";
+      return `<div class="gt">${esc(t)}</div>` + show.map(k => {
+        const v = r.f[k] ?? ""; const id = `f-${r.id}-${k}`;
+        const ph = TYPE[k] === "date" ? "dd/mm/aaaa" : TYPE[k] === "pct" ? "21%" : k === "tipo" ? "Normal" : k === "usuario" ? (S.ini || "") : "";
+        return `<div class="fld${r.dud.includes(k) ? " d" : ""}${valid(k, v) ? "" : " bad"}"><label for="${id}">${esc(LABEL[k] || k)}</label><input id="${id}" data-r="${esc(r.id)}" data-k="${k}" value="${esc(disp(k, v))}" placeholder="${esc(ph)}" autocomplete="off"></div>`;
+      }).join("");
+    }).join("");
+    return `<article class="rec"><div class="rh"><h3>${esc(r.tipo)}</h3><span class="fs">${esc(r.files.join(" · "))}</span>${nd ? `<span class="tag">${nd} para revisar</span>` : `<span class="tag ok">Sin dudas</span>`}</div>${r.notas ? `<div class="rnote">${esc(r.notas)}</div>` : ""}<div class="grp">${grp || `<p class="mut">No se encontraron datos.</p>`}</div><div class="rf"><label><input type="checkbox" data-all="${esc(r.id)}" ${r.all ? "checked" : ""}>Mostrar todas las columnas</label><button class="btn" type="button" data-del="${esc(r.id)}">Quitar fila</button></div></article>`;
+  }).join("");
+  renderOut();
+}
+$("#recs").addEventListener("change", e => {
+  const t = e.target, r = recs.find(x => x.id === (t.dataset.r || t.dataset.all)); if (!r) return;
+  if (t.dataset.all) { r.all = t.checked; save(); renderRecs(); return; }
+  const k = t.dataset.k, raw = t.value.trim();
+  const v = raw === "" ? "" : TYPE[k] === "date" ? (parseDate(raw) ?? raw) : (TYPE[k] === "num" || TYPE[k] === "pct") ? (parseNum(raw) ?? raw) : raw.replace(/\s+/g, " ");
+  if (v === "") delete r.f[k]; else r.f[k] = v;
+  r.dud = r.dud.filter(x => x !== k);
+  const fld = t.closest(".fld"); fld.classList.remove("d"); fld.classList.toggle("bad", !valid(k, v));
+  if (valid(k, v)) t.value = disp(k, v);
+  const tag = t.closest(".rec").querySelector(".tag"); tag.textContent = r.dud.length ? `${r.dud.length} para revisar` : "Sin dudas"; tag.classList.toggle("ok", !r.dud.length);
+  save(); renderOut();
+});
+$("#recs").addEventListener("click", e => { const b = e.target.closest("[data-del]"); if (!b) return; recs = recs.filter(x => x.id !== b.dataset.del); save(); renderRecs(); toast("Fila quitada"); });
+
+/* ---------- output ---------- */
+const rows = () => [...recs].reverse();
+function tsv(sh, b) { return rows().map(r => COLS[sh].slice(b.a, b.b + 1).map(c => cellText(c[0], recVal(r, c[0]))).join("\t")).join("\r\n"); }
+function renderOut() {
+  const n = recs.length;
+  $("#outcount").textContent = `${n} fila${n === 1 ? "" : "s"} lista${n === 1 ? "" : "s"}`;
+  for (const sh of ["SAP", "EMB"]) {
+    $("#b" + sh).innerHTML = blocks(sh).map((b, i) => {
+      const a = colL(b.a), z = colL(b.b);
+      const names = COLS[sh].slice(b.a, b.b + 1).map(c => c[1].replace(/ [◆↺]/g, ""));
+      const desc = names.length > 3 ? `${names[0]} … ${names[names.length - 1]}` : names.join(", ");
+      return `<div class="blk"><span>Columnas <b>${a}–${z}</b> · pegá en <b>${a}</b><br><span class="note">${esc(desc)}</span></span><button class="btn" type="button" data-cp="${sh}:${i}" ${n ? "" : "disabled"}>Copiar</button></div>`;
+    }).join("");
+  }
+  $("#xl").disabled = !n;
+}
+$("#out").addEventListener("click", async e => {
+  const b = e.target.closest("[data-cp]"); if (!b) return;
+  const [sh, i] = b.dataset.cp.split(":"); const bl = blocks(sh)[+i]; const txt = tsv(sh, bl);
+  try { await navigator.clipboard.writeText(txt); $("#fallback").hidden = true; toast(`Copiado: ${recs.length} fila(s), columnas ${colL(bl.a)}–${colL(bl.b)}. Pegá en la columna ${colL(bl.a)}.`); }
+  catch (err) { const fb = $("#fallback"); fb.hidden = false; fb.value = txt; fb.focus(); fb.select(); toast("No se pudo copiar solo: el texto quedó seleccionado abajo, copialo con Ctrl+C."); }
+});
+
+let xlReady = null;
+$("#xl").onclick = async () => {
+  if (!recs.length) return;
+  const btn = $("#xl"); btn.disabled = true; btn.textContent = "Armando Excel…";
+  try {
+    await (xlReady ??= loadScript(EXCELJS));
+    const wb = new window.ExcelJS.Workbook();
+    const arial = (o = {}) => ({ name: "Arial", size: 10, ...o });
+    const solid = c => ({ type: "pattern", pattern: "solid", fgColor: { argb: "FF" + c } });
+    for (const [sh, name] of [["SAP", "OC_SAP"], ["EMB", "Embarques"]]) {
+      const b = blocks(sh)[0], cols = COLS[sh].slice(b.a, b.b + 1);
+      const ws = wb.addWorksheet(name, { views: [{ state: "frozen", ySplit: 2 }] });
+      const t1 = ws.getCell(1, 1);
+      t1.value = `Copiá desde la fila 3 y pegá en la columna ${colL(b.a)} de la hoja ${name} del tracker (misma fila en OC_SAP y Embarques).`;
+      t1.font = arial({ bold: true, color: { argb: "FFC00000" } });
+      cols.forEach((c, i) => {
+        const [k, h, kind, t, adm] = c, col = i + 1;
+        const c2 = ws.getCell(2, col); c2.value = h;
+        c2.fill = solid(adm ? "FFC000" : "92D050");
+        c2.font = arial({ bold: true, italic: !!adm, color: { argb: "FF000000" } });
+        c2.alignment = { wrapText: true, vertical: "middle", horizontal: "center" };
+        ws.getColumn(col).width = Math.max(9, Math.min(30, h.length * .9));
+        rows().forEach((r, ri) => {
+          const v = recVal(r, k); if (v === "" || v == null) return;
+          const cell = ws.getCell(3 + ri, col); cell.font = arial();
+          if (t === "date" && /^\d{4}-\d\d-\d\d$/.test(v)) { const [y, m, d] = v.split("-").map(Number); cell.value = new Date(Date.UTC(y, m - 1, d)); cell.numFmt = "dd/mm/yyyy"; }
+          else if (t === "num" && typeof v === "number") { cell.value = v; cell.numFmt = "#,##0.00"; }
+          else if (t === "pct" && typeof v === "number") { cell.value = v / 100; cell.numFmt = "0.0%"; }
+          else cell.value = String(v);
+        });
+      });
+      ws.getRow(2).height = 48;
+    }
+    const how = wb.addWorksheet("Cómo pegar");
+    how.getColumn(1).width = 110;
+    ["Cómo pasar estas filas al tracker",
+     "1. Hoja OC_SAP: copiá desde la fila 3 y pegá en la columna A de la primera fila libre de OC_SAP en el tracker.",
+     "2. Hoja Embarques: copiá desde la fila 3 y pegá en la columna P de Embarques, en la MISMA fila donde pegaste en OC_SAP.",
+     "3. La OC, la factura, el proveedor y la etapa aparecen solos en Embarques.",
+     "4. Si Excel avisa que la celda está protegida, estás pegando sobre una fórmula: revisá la columna. No se borra nada."].forEach((t, i) => { const c = how.getCell(i + 1, 1); c.value = t; c.font = arial(i ? {} : { bold: true, size: 12, color: { argb: "FF3D7612" } }); c.alignment = { wrapText: true }; });
+    const buf = await wb.xlsx.writeBuffer();
+    const d = new Date();
+    const blob = new Blob([buf], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `Lectura_documentos_${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}.xlsx`;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    toast("Excel descargado");
+  } catch (e) {
+    toast("No se pudo armar el Excel. Probá de nuevo.");
+  } finally { btn.textContent = "Descargar Excel"; btn.disabled = !recs.length; }
+};
+
+/* ---------- manual mode (chat de Gemini) ---------- */
+$("#mcopy").onclick = async () => {
+  const txt = manualPrompt();
+  try { await navigator.clipboard.writeText(txt); toast("Instrucciones copiadas. Pegalas en un chat de Gemini junto con los documentos."); }
+  catch (e) { const fb = $("#mtxt"); fb.value = txt; fb.focus(); fb.select(); $("#mstat").textContent = "No se pudo copiar solo: las instrucciones quedaron en el cuadro, copialas a mano y después borralo."; }
+};
+function parseLoose(t) {
+  t = String(t || "").trim(); const fence = t.match(/```(?:json)?\s*([\s\S]*?)```/i); if (fence) t = fence[1].trim();
+  try { return JSON.parse(t); } catch (e) {}
+  const a = Math.min(...["{", "["].map(ch => { const i = t.indexOf(ch); return i < 0 ? Infinity : i; }));
+  const z = Math.max(t.lastIndexOf("}"), t.lastIndexOf("]"));
+  if (a === Infinity || z <= a) return null;
+  try { return JSON.parse(t.slice(a, z + 1)); } catch (e) { return null; }
+}
+$("#mload").onclick = () => {
+  const st = $("#mstat"), res = parseLoose($("#mtxt").value);
+  const list = Array.isArray(res) ? res : res && typeof res === "object" ? [res] : [];
+  const good = list.filter(o => o && typeof o === "object" && (o.campos || o.fields));
+  if (!good.length) { st.textContent = "No encontré datos en lo que pegaste. Copiá la respuesta completa (el bloque con { … })."; return; }
+  good.forEach((o, i) => recs.unshift(makeRec(o, ["Chat de Gemini"], "", i)));
+  save(); renderRecs(); $("#mtxt").value = "";
+  st.textContent = `Listo: ${good.length} fila${good.length > 1 ? "s" : ""} cargada${good.length > 1 ? "s" : ""}. Revisalas abajo.`;
+  $("#rev").scrollIntoView({ behavior: "smooth" });
+};
+
+/* ---------- settings + boot ---------- */
+applyTheme();
+$("#same").checked = S.same; $("#det").checked = S.det; $("#loc").value = S.loc; $("#ini").value = S.ini;
+if ([...$("#model").options].some(o => o.value === S.model)) $("#model").value = S.model;
+else { const o = document.createElement("option"); o.value = S.model; o.textContent = S.model; $("#model").append(o); $("#model").value = S.model; }
+$("#apibox").hidden = !!apiKey;
+
+$("#same").onchange = e => { S.same = e.target.checked; save(); };
+$("#det").onchange = e => { S.det = e.target.checked; save(); files.forEach(x => { if (x.cls !== "ok") x.prep = null; }); };
+$("#loc").onchange = e => { S.loc = e.target.value; save(); renderRecs(); };
+$("#ini").onchange = e => { S.ini = e.target.value.trim().toUpperCase(); e.target.value = S.ini; save(); renderRecs(); };
+updateApiUI();
+renderRecs();
+}
+</script>
+</body>
+</html>
